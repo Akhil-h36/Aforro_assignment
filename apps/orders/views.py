@@ -11,10 +11,11 @@ from rest_framework.views import APIView
 from apps.products.models import Product
 from apps.stores.models import Store, Inventory
 from .models import Order, OrderItem
-from .serializers import OrderCreateSerializer, OrderSerializer
+from .serializers import OrderCreateSerializer, OrderSerializer,OrderListSerializer
 from .tasks import send_order_confirmation
 
-
+from django.db.models import Sum
+from rest_framework import generics
 
 class OrderCreateAPIView(APIView):
     def post(self,request):
@@ -77,3 +78,15 @@ class OrderCreateAPIView(APIView):
 
 
 
+"""listing order detils"""
+
+class StoreOrderListAPIView(generics.ListAPIView):
+    serializer_class = OrderListSerializer
+
+    def get_queryset(self):
+        store_id = self.kwargs["store_id"]
+        return (
+            Order.objects.filter(store_id=store_id)
+            .annotate(total_items=Sum("items__quantity_requested"))
+            .order_by("-created_at")
+        )
