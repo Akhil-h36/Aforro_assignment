@@ -23,6 +23,8 @@ from django_ratelimit.decorators import ratelimit
 
 
 
+from drf_spectacular.utils import extend_schema, extend_schema_view, OpenApiParameter
+from drf_spectacular.types import OpenApiTypes
 
 
 
@@ -36,7 +38,19 @@ class ProductSearchPagination(PageNumberPagination):
     page_size_query_param ="page_size"
     max_page_size=100
 
-
+@extend_schema_view(
+    get=extend_schema(
+        parameters=[
+            OpenApiParameter("q", OpenApiTypes.STR, description="Keyword search across title, description, category name"),
+            OpenApiParameter("category", OpenApiTypes.INT, description="Filter by category ID"),
+            OpenApiParameter("min_price", OpenApiTypes.NUMBER, description="Minimum price"),
+            OpenApiParameter("max_price", OpenApiTypes.NUMBER, description="Maximum price"),
+            OpenApiParameter("store_id", OpenApiTypes.INT, description="Include inventory quantity for this store"),
+            OpenApiParameter("in_stock", OpenApiTypes.BOOL, description="Filter by stock availability"),
+            OpenApiParameter("sort", OpenApiTypes.STR, description="price | newest | relevance (default)"),
+        ]
+    )
+)
 class ProductSearchAPIView(generics.ListAPIView):
     serializer_class=ProductSearchSerializer
     pagination_class =ProductSearchPagination
@@ -124,7 +138,13 @@ class ProductSearchAPIView(generics.ListAPIView):
 
 
 
-
+@extend_schema_view(
+    get=extend_schema(
+        parameters=[
+            OpenApiParameter("q", OpenApiTypes.STR, description="Search prefix, minimum 3 characters", required=True),
+        ]
+    )
+)
 @method_decorator(ratelimit(key="ip", rate="20/m", method="GET", block=False), name="get")
 class ProductAutocompleteAPIView(APIView):
     def get(self, request):

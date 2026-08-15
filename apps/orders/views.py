@@ -17,7 +17,15 @@ from .tasks import send_order_confirmation
 from django.db.models import Sum
 from rest_framework import generics
 
+from drf_spectacular.utils import extend_schema
+
+
+
+
+
 class OrderCreateAPIView(APIView):
+    
+    @extend_schema(request=OrderCreateSerializer, responses=OrderSerializer)
     def post(self,request):
         input_serializer = OrderCreateSerializer(data=request.data)
         input_serializer.is_valid(raise_exception=True)
