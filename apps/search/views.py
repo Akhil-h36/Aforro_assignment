@@ -11,6 +11,26 @@ from rest_framework import status
 from rest_framework.views import APIView
 from rest_framework.response import Response
 
+
+import hashlib
+from django.core.cache import cache
+from .cache import get_search_cache_version
+
+
+
+from django.utils.decorators import method_decorator
+from django_ratelimit.decorators import ratelimit
+
+
+
+
+
+
+
+SEARCH_CACHE_TTL = 60 * 5  # 5 minutes
+
+
+
 class ProductSearchPagination(PageNumberPagination):
     page_size = 20
     page_size_query_param ="page_size"
@@ -87,10 +107,25 @@ class ProductSearchAPIView(generics.ListAPIView):
         return queryset
 
 
+    def list(self, request, *args, **kwargs):
+        version = get_search_cache_version()
+        cache_key = "search:products:v{}:{}".format(
+            version, hashlib.md5(request.get_full_path().encode()).hexdigest()
+        )
+        cached = cache.get(cache_key)
+        if cached is not None:
+            return Response(cached)
+
+        response = super().list(request, *args, **kwargs)
+        cache.set(cache_key, response.data, timeout=SEARCH_CACHE_TTL)
+        return response
+    
 
 
 
 
+
+@method_decorator(ratelimit(key="ip", rate="20/m", method="GET", block=False), name="get")
 class ProductAutocompleteAPIView(APIView):
     def get(self, request):
         query = request.query_params.get("q", "").strip()
