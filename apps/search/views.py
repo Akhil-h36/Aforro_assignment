@@ -7,7 +7,9 @@ from apps.products.models import Product
 from apps.stores.models import Inventory
 from .serializers import ProductSearchSerializer
 
-
+from rest_framework import status
+from rest_framework.views import APIView
+from rest_framework.response import Response
 
 class ProductSearchPagination(PageNumberPagination):
     page_size = 20
@@ -86,3 +88,38 @@ class ProductSearchAPIView(generics.ListAPIView):
 
 
 
+
+
+
+class ProductAutocompleteAPIView(APIView):
+    def get(self, request):
+        query = request.query_params.get("q", "").strip()
+        if len(query) < 3:
+            return Response(
+                {"detail": "Minimum 3 characters required for suggestions."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        candidates = (
+            Product.objects.filter(
+                Q(title__istartswith=query) | Q(title__icontains=query)
+            )
+            .annotate(
+                match_rank=Case(
+                    When(title__istartswith=query, then=Value(0)),
+                    default=Value(1),
+                    output_field=IntegerField(),
+                )
+            )
+            .order_by("match_rank", "title")
+            .values_list("title", flat=True)[:50]
+        )
+
+        suggestions = []
+        for title in candidates:
+            if title not in suggestions:
+                suggestions.append(title)
+            if len(suggestions) == 10:
+                break
+
+        return Response({"suggestions": suggestions})
